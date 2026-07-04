@@ -253,6 +253,9 @@ def analyze(workdir, start=None, end=None):
 
     # --- sleep staircase (deep-sleep descent detection) ---
     staircase = sleep_staircase(events, W0, W1)
+    staircase['descent'] = descent_budget(
+        raw_battery_settings(os.path.join(workdir, 'pmset_settings.txt')),
+        staircase['longest_sleep_s'], charges[0] if charges else None)
 
     # --- verdict (suggested; caller may refine narrative) ---
     verdict = suggest_verdict(win, charges, darkwakes, fullwakes, awake_secs,
@@ -333,6 +336,7 @@ def sleep_staircase(events, W0, W1):
     median = sorted(gaps)[len(gaps)//2] if gaps else 0
     over5 = sum(1 for g in gaps if g > 300)
     over30 = sum(1 for g in gaps if g > 1800)
+    top_intervals = sorted(gaps, reverse=True)[:5]
 
     sleeptypes = Counter()
     for (dt, typ, msg) in inwin:
@@ -380,6 +384,7 @@ def sleep_staircase(events, W0, W1):
         'median_gap_s': round(median),
         'intervals_over_5min': over5,
         'intervals_over_30min': over30,
+        'top_intervals_min': [round(g/60, 1) for g in top_intervals],
         'hibernate_in_window': hib_win,
         'hibernate_in_log': hib_log,
         'sleep_types': [{'type': t, 'count': c} for t, c in sleeptypes.most_common()],
@@ -387,8 +392,8 @@ def sleep_staircase(events, W0, W1):
     }
 
 
-def parse_settings(path):
-    """Parse the Battery-power block of `pmset -g custom` and flag drain-promoting keys."""
+def raw_battery_settings(path):
+    """Return every key=value in the Battery-power block of `pmset -g custom`."""
     vals = {}
     section = None
     try:
@@ -404,6 +409,46 @@ def parse_settings(path):
                 if m:
                     vals[m.group(1)] = m.group(2)
     except FileNotFoundError:
+        pass
+    return vals
+
+
+def descent_budget(raw, longest_s, charge):
+    """How much continuous sleep is needed before macOS descends from Deep Idle
+    into Standby/Hibernate, and how the longest unbroken sleep this night measured
+    up. On Intel the threshold is the real pmset standbydelay (charge-dependent);
+    on Apple silicon those keys don't exist, so we use a clearly-labelled estimate
+    — the point of the bar is the order-of-magnitude gap, not a precise figure."""
+    low, high = raw.get('standbydelaylow'), raw.get('standbydelayhigh')
+    thr = raw.get('highstandbythreshold')
+    plain = raw.get('standbydelay')
+    if low and high and thr:
+        t = int(high) if (charge is not None and charge > int(thr)) else int(low)
+        which = 'high' if (charge is not None and charge > int(thr)) else 'low'
+        src = f"pmset standbydelay{which} = {t//60} min (charge {'>' if which=='high' else '≤'} {thr}%)"
+        approx = False
+    elif plain:
+        t = int(plain)
+        src = f"pmset standbydelay = {t//60} min"
+        approx = False
+    else:
+        t = 7200  # ~2 h: commonly-observed Apple-silicon descent on battery
+        src = "Apple-silicon estimate (~2 h continuous sleep; not exposed by pmset)"
+        approx = True
+    return {
+        'threshold_s': t, 'threshold_min': round(t/60),
+        'threshold_source': src, 'approx': approx,
+        'longest_s': round(longest_s), 'longest_min': round(longest_s/60, 1),
+        'budget_pct': round(min(100.0, 100.0*longest_s/t), 1) if t else 0,
+        'shortfall_min': round(max(0.0, (t-longest_s)/60)),
+        'reached': longest_s >= t,
+    }
+
+
+def parse_settings(path):
+    """Parse the Battery-power block of `pmset -g custom` and flag drain-promoting keys."""
+    vals = raw_battery_settings(path)
+    if not vals:
         return []
     audit = [
         ('tcpkeepalive', 'Keeps TCP connections alive in standby via Wi-Fi offload — the switch '

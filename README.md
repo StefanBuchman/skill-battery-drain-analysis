@@ -98,7 +98,10 @@ Wi-Fi keepalive that dark-wakes every few seconds) keeps resetting that timer, s
 can stay stuck on **Deep Idle** all night — awake far more than it should and never reaching
 the low-power step it hits on clean nights. The report detects this and shows exactly which
 step was reached, the longest unbroken sleep, and how many hibernate descents happened in
-the window versus elsewhere in the log.
+the window versus elsewhere in the log. A **descent-budget bar** puts the longest unbroken
+sleep next to the threshold needed to drop into Standby/Hibernate — the real `standbydelay`
+on Intel, or a clearly-labelled estimate on Apple silicon — so it's obvious how far short
+each night fell.
 
 ---
 

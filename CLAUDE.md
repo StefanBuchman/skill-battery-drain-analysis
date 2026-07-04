@@ -71,6 +71,12 @@ reserved for excessive wakes *and* elevated drain. The **staircase** data
 the honest way to show a loop's real cost when %/hr looks unremarkable: the Mac never reached
 the deep hibernate step it uses on clean nights. Lead with that in those cases.
 
+The `staircase.descent` block turns this into a budget bar: `longest_sleep` vs `threshold_s`,
+where the threshold is the real `standbydelay` (charge-dependent) parsed from `pmset -g custom`
+on Intel, or a labelled `~2 h` estimate on Apple silicon (those keys aren't exposed there —
+`approx: true`). Keep the estimate honestly flagged; the value of the bar is the
+order-of-magnitude gap, not a precise number.
+
 ## Testing changes
 
 There are no unit tests; validate end-to-end against live logs on a Mac:

@@ -134,6 +134,37 @@ def build(d):
             (sc['deepest_reached'], 'Deepest step reached'),
         ])
 
+    # descent budget bar: longest unbroken sleep vs the threshold to drop into
+    # Standby/Hibernate
+    de = sc['descent']
+    reached = de['reached']
+    fillcls = 'ok' if reached else 'short'
+    approx_mark = '&asymp;' if de['approx'] else ''
+    ticks = "".join(
+        f'<i class="dtick" style="left:{min(100.0, 100.0*iv/de["threshold_min"]):.1f}%"></i>'
+        for iv in sc.get('top_intervals_min', [])[1:] if iv > 0)
+    if reached:
+        cap = ("The longest unbroken sleep reached the descent threshold, so the Mac was able "
+               "to drop into deep sleep.")
+    else:
+        cap = (f"Fell about {de['shortfall_min']} min short. macOS only descends after "
+               f"<i>continuous</i> sleep, and wakes reset this clock — here about every "
+               f"{avg_iv}s — so no single stretch came close to the threshold.")
+    cap += f" Threshold source: {esc(de['threshold_source'])}."
+    descent_html = f'''
+      <div class="descent">
+        <div class="descent-hd">
+          <span class="descent-t">Descent budget <span class="mut">&mdash; unbroken sleep needed to reach Standby / Hibernate</span></span>
+          <span class="descent-num {fillcls}">{de['longest_min']:.0f} min <span class="mut">/ {approx_mark}{de['threshold_min']} min</span></span>
+        </div>
+        <div class="descent-track">
+          <div class="descent-fill {fillcls}" style="width:{max(1.2, de['budget_pct'])}%"></div>
+          {ticks}
+          <div class="descent-flag"><span></span><label>descent point</label></div>
+        </div>
+        <p class="descent-cap">{cap}</p>
+      </div>'''
+
     # taxonomy / requesters / settings / health tables
     tot = sum(t['count'] for t in d['taxonomy']) or 1
     tax_rows = "".join(
@@ -264,6 +295,7 @@ def build(d):
         <div class="steps">{steps}</div>
         <div class="ss-stats">{stair_stats}</div>
       </div>
+      {descent_html}
       {deep_note_html}
     </section>
 
@@ -463,6 +495,20 @@ canvas{width:100%;height:auto;display:block}
 .ss-stat{border:1px solid var(--hair);border-radius:12px;padding:11px 14px;background:var(--panel2)}
 .ss-v{font-size:19px;font-weight:680;letter-spacing:-.01em}
 .ss-l{font-size:11.5px;color:var(--faint);margin-top:1px}
+.descent{margin-top:20px;border-top:1px solid var(--hair);padding-top:16px}
+.descent-hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;margin-bottom:11px;flex-wrap:wrap}
+.descent-t{font-weight:620}
+.descent-num{font-variant-numeric:tabular-nums;font-weight:670;font-family:var(--mono);font-size:12.5px}
+.descent-num.short{color:var(--orange)} .descent-num.ok{color:var(--green)}
+.descent-track{position:relative;height:22px;border-radius:7px;background:var(--panel2);border:1px solid var(--hair)}
+.descent-fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px 3px 3px 6px;min-width:3px}
+.descent-fill.short{background:linear-gradient(90deg,color-mix(in srgb,var(--orange) 55%,transparent),var(--orange))}
+.descent-fill.ok{background:linear-gradient(90deg,color-mix(in srgb,var(--green) 55%,transparent),var(--green))}
+.dtick{position:absolute;top:3px;bottom:3px;width:2px;border-radius:2px;background:color-mix(in srgb,var(--orange) 45%,transparent)}
+.descent-flag{position:absolute;top:-5px;bottom:-5px;right:0;width:0}
+.descent-flag span{position:absolute;top:0;bottom:0;right:0;width:2px;background:var(--faint);border-radius:2px}
+.descent-flag label{position:absolute;right:0;top:-16px;font-size:10px;color:var(--mut);white-space:nowrap;letter-spacing:.02em}
+.descent-cap{font-size:12px;color:var(--mut);margin:14px 0 0}
 .deepnote{display:flex;gap:8px;align-items:flex-start;font-size:12.7px;color:var(--mut);
  margin:16px 0 0;padding:12px 14px;border-radius:11px;
  background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 22%,var(--hair))}
