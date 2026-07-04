@@ -1,0 +1,48 @@
+# ---- macOS ----
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# ---- Editors / IDEs ----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- This skill's runtime artifacts (never commit collected logs or reports) ----
+# collect.sh writes filtered pmset logs here; they contain host/network detail.
+/tmp/battery-drain/
+battery-drain/
+analysis.json
+*battery-drain-report.html
+report.html
+bdr-preview/
+
+# Local preview scaffolding
+.claude/launch.json
